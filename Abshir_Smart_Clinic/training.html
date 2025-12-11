@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>مركز تدريب القيادة – تكامل تجريبي</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="container">
+  <h2>مركز تدريب القيادة – تكامل تجريبي مع العيادة الذكية</h2>
+
+  <div class="card">
+    <p>
+      في السيناريو الفعلي داخل منصة <strong>أبشر</strong>:
+    </p>
+    <ol>
+      <li>بعد اجتياز الفحص الطبي (النظر + السمع)، يتم توجيه المستفيد إلى مركز تدريب قيادة معتمد.</li>
+      <li>يقوم المركز بتقييم:
+        <ul>
+          <li>الحضور النظري والعملي</li>
+          <li>مهارات القيادة الأساسية</li>
+          <li>نقاط السلامة والالتزام بأنظمة المرور</li>
+        </ul>
+      </li>
+      <li>يتم إرسال نتيجة التدريب آليًا إلى نظام المرور.</li>
+    </ol>
+    <p class="small">
+      في هذا النموذج، نقوم فقط بمحاكاة هذه الخطوة بزر واحد لتأكيد أن المتدرّب
+      <strong>اجتاز التدريب بنجاح</strong>.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>نتيجة التدريب التجريبية</h3>
+    <p class="small">
+      بالضغط على الزر أدناه، سيتم:
+    </p>
+    <ul class="small">
+      <li>تسجيل <code>training_done = true</code></li>
+      <li>تسجيل <code>training_passed = true</code></li>
+      <li>الانتقال إلى صفحة الدفع وإصدار الرخصة.</li>
+    </ul>
+
+    <button class="btn primary" id="btnPassTraining">تأكيد اجتياز التدريب ➜ الدفع والإصدار</button>
+
+    <div class="status small" id="status">
+      بانتظار تأكيد اجتياز التدريب.
+    </div>
+  </div>
+</div>
+
+<script>
+  function safeJSONParse(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
+  }
+  function getSession() {
+    return safeJSONParse(localStorage.getItem("clinic_session") || "{}", {});
+  }
+  function saveSession(patch) {
+    const cur = getSession();
+    const merged = { ...cur, ...patch, updated_at: new Date().toISOString() };
+    localStorage.setItem("clinic_session", JSON.stringify(merged));
+    return merged;
+  }
+
+  const btnPassTraining = document.getElementById("btnPassTraining");
+  const statusEl        = document.getElementById("status");
+
+  btnPassTraining.onclick = () => {
+    const s = saveSession({
+      training_done: true,
+      training_passed: true
+    });
+
+    statusEl.textContent = "تم تسجيل اجتياز التدريب بنجاح. سيتم الانتقال إلى صفحة الدفع والإصدار...";
+    console.log("clinic_session:", s);
+
+    setTimeout(() => {
+      window.location.href = "payment.html";
+    }, 1000);
+  };
+</script>
+</body>
+</html>

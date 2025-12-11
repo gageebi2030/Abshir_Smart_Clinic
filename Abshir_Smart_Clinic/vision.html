@@ -1,0 +1,592 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>العيادة الذكية – اختبار النظر</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- مكتبة TFJS من الإنترنت -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.21.0/dist/tf.min.js"></script>
+</head>
+<body>
+<div class="container">
+  <h2>العيادة الذكية – اختبار النظر</h2>
+
+  <!-- 🔹 اختيار وضع الفحص -->
+  <div class="card">
+    <h3>اختيار نوع فحص النظر</h3>
+    <p class="small">
+      اختر الوضع الذي تريد تجربته:
+      <br>• فحص مشترك = ذكاء اصطناعي + فحص تقليدي معًا  
+      <br>• فحص ذكاء اصطناعي فقط = نموذج TFJS لوحده  
+      <br>• فحص تقليدي فقط = لوحة سنلن لوحدها
+    </p>
+    <div class="form">
+      <label>
+        <input type="radio" name="visionMode" value="combined" checked>
+        فحص مشترك (TFJS + تقليدي)
+      </label><br>
+      <label>
+        <input type="radio" name="visionMode" value="ai">
+        فحص النظر بالذكاء الاصطناعي فقط (TFJS)
+      </label><br>
+      <label>
+        <input type="radio" name="visionMode" value="chart">
+        فحص النظر التقليدي بلوحة الحروف فقط
+      </label>
+    </div>
+  </div>
+
+  <!-- 🔹 الجزء 1: اختبار النظر بالذكاء الاصطناعي (TFJS) -->
+  <div class="card" id="card-ai">
+    <h3>1️⃣ فحص النظر بالذكاء الاصطناعي (TFJS)</h3>
+    <p>
+      يتم التقاط <strong>7 لقطات متتالية</strong> من الكاميرا، وحساب
+      <strong>متوسط النتيجة والانحراف المعياري</strong> لزيادة الدقة
+      والتأكد من ثبات العين أمام الكاميرا.
+    </p>
+    <ol>
+      <li>تحميل النموذج المحوّل إلى TFJS من المجلد <code>tfjs_model/</code>.</li>
+      <li>تشغيل الكاميرا وتثبيت العين داخل الإطار.</li>
+      <li>تحليل اللقطات السبعة واستخراج متوسط القيمة وجودة القياس.</li>
+    </ol>
+
+    <button class="btn" id="btnLoad">1️⃣ تحميل النموذج</button>
+    <button class="btn" id="btnCam" disabled>2️⃣ تشغيل الكاميرا</button>
+    <button class="btn primary" id="btnTest" disabled>3️⃣ تحليل اللقطات</button>
+
+    <div class="status" id="status">الحالة: بانتظار تحميل النموذج.</div>
+
+    <div class="grid2" style="margin-top:12px;">
+      <video id="video" autoplay playsinline muted></video>
+      <div>
+        <canvas id="mask" width="256" height="256"></canvas>
+        <div class="small">
+          متوسط Mean: <span id="mean">—</span> |
+          انحراف معياري σ: <span id="std">—</span><br/>
+          العتبة Threshold:
+          <input id="thr" type="range" min="0" max="1" step="0.01" value="0.50" />
+          <span id="thrV">0.50</span> |
+          حدّ جودة القياس:
+          <span id="qThr">0.03</span>
+        </div>
+      </div>
+    </div>
+    <canvas id="snap" width="256" height="256" style="display:none"></canvas>
+  </div>
+
+  <!-- 🔹 الجزء 2: فحص النظر التقليدي بلوحة سنلن مع حرف مميز -->
+  <div class="card" id="card-chart" style="margin-top:20px;">
+    <h3>2️⃣ فحص النظر التقليدي بالحروف (Snellen-like)</h3>
+    <p>
+      يتم عرض أسطر حروف إنجليزية بأحجام متناقصة مثل لوحة سنلن.
+      في كل سطر يتم تمييز حرف واحد (مخطَّط تحته وباللون الأخضر)، وعلى المستخدم أن يكتب هذا الحرف
+      لتأكيد دقة الرؤية عند هذا المستوى.
+    </p>
+
+    <div class="status" id="chartStatus">الحالة: اضغط "بدء فحص الحروف" للبدء.</div>
+
+    <div style="text-align:center; margin-top:12px;">
+      <div id="chartLabel" class="small">السطر الحالي: —</div>
+      <div id="chartLetters"
+           style="margin-top:10px; font-weight:bold; letter-spacing:0.4em;">
+        —
+      </div>
+      <div class="small" style="margin-top:8px;">
+        الحرف المميز المطلوب قراءته:
+        <span id="targetLetter" class="badge">—</span>
+      </div>
+    </div>
+
+    <div class="form" style="margin-top:12px; text-align:center;">
+      <button class="btn primary" id="chartStartBtn">🔤 بدء فحص الحروف</button>
+
+      <div id="chartInputArea" style="margin-top:10px; display:none;">
+        <label>
+          اكتب الحرف المميز كما تراه (إنجليزي):
+          <input id="letterInput"
+                 maxlength="1"
+                 style="text-transform:uppercase; text-align:center; width:70px;" />
+        </label>
+        <div style="margin-top:8px;">
+          <button class="btn" id="checkLetterBtn">تأكيد الحرف للسطر الحالي</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 🔹 ملخص القرار المدمج + زر التالي -->
+  <div class="card" style="margin-top:20px;">
+    <h3>3️⃣ نتيجة فحص النظر حسب الوضع المختار</h3>
+    <div class="status" id="comboStatus">
+      نتيجة فحص النظر: اختر نوع الفحص، ثم نفّذ الاختبار.
+    </div>
+
+    <button class="btn" id="btnNext" disabled>التالي ➜ اختبار السمع</button>
+
+    <p class="small" id="debug"></p>
+  </div>
+</div>
+
+<script>
+  /************* دوال الجلسة *************/
+  function safeJSONParse(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
+  }
+
+  function getSession() {
+    return safeJSONParse(localStorage.getItem("clinic_session") || "{}", {});
+  }
+
+  function saveSession(patch) {
+    const cur = getSession();
+    const merged = { ...cur, ...patch, updated_at: new Date().toISOString() };
+    localStorage.setItem("clinic_session", JSON.stringify(merged));
+    return merged;
+  }
+
+  function go(page) {
+    window.location.href = page;
+  }
+
+  /************* اختيار الوضع *************/
+  const modeRadios = document.querySelectorAll('input[name="visionMode"]');
+  let visionMode = "combined"; // default
+
+  function loadVisionModeFromStorage() {
+    const s = getSession();
+    if (s.vision_mode) {
+      visionMode = s.vision_mode;
+      modeRadios.forEach(r => {
+        r.checked = (r.value === visionMode);
+      });
+    }
+  }
+
+  function saveVisionMode(mode) {
+    visionMode = mode;
+    saveSession({ vision_mode: mode });
+    updateModeUI();
+    updateCombinedVisionDecision();
+  }
+
+  modeRadios.forEach(r => {
+    r.addEventListener("change", () => {
+      if (r.checked) {
+        saveVisionMode(r.value);
+      }
+    });
+  });
+
+  function updateModeUI() {
+    const cardAi    = document.getElementById("card-ai");
+    const cardChart = document.getElementById("card-chart");
+
+    if (visionMode === "ai") {
+      cardAi.style.display = "block";
+      cardChart.style.display = "none";
+    } else if (visionMode === "chart") {
+      cardAi.style.display = "none";
+      cardChart.style.display = "block";
+    } else {
+      // combined
+      cardAi.style.display = "block";
+      cardChart.style.display = "block";
+    }
+  }
+
+  /************* متغيرات الجزء الأول (TFJS) *************/
+  const TARGET     = 256;
+  const NUM_FRAMES = 7;          // عدد اللقطات لتحسين الدقة
+  const QUALITY_THR = 0.03;      // حد الانحراف المعياري المقبول
+
+  let model      = null;
+  let modelType  = null;
+
+  const statusEl = document.getElementById("status");
+  const video    = document.getElementById("video");
+  const snap     = document.getElementById("snap");
+  const mask     = document.getElementById("mask");
+  const meanEl   = document.getElementById("mean");
+  const stdEl    = document.getElementById("std");
+  const thr      = document.getElementById("thr");
+  const thrV     = document.getElementById("thrV");
+  const qThrEl   = document.getElementById("qThr");
+  const btnLoad  = document.getElementById("btnLoad");
+  const btnCam   = document.getElementById("btnCam");
+  const btnTest  = document.getElementById("btnTest");
+
+  /************* متغيرات الجزء الثاني (سنلن) *************/
+  const chartStatusEl  = document.getElementById("chartStatus");
+  const chartLabelEl   = document.getElementById("chartLabel");
+  const chartLettersEl = document.getElementById("chartLetters");
+  const targetLetterEl = document.getElementById("targetLetter");
+  const chartStartBtn  = document.getElementById("chartStartBtn");
+  const chartInputArea = document.getElementById("chartInputArea");
+  const letterInput    = document.getElementById("letterInput");
+  const checkLetterBtn = document.getElementById("checkLetterBtn");
+
+  /************* ملخص + Debug *************/
+  const comboStatusEl = document.getElementById("comboStatus");
+  const btnNext       = document.getElementById("btnNext");
+  const debugEl       = document.getElementById("debug");
+
+  thr.addEventListener("input", () => {
+    thrV.textContent = Number(thr.value).toFixed(2);
+  });
+  qThrEl.textContent = QUALITY_THR.toFixed(3);
+
+  debugEl.textContent = "clinic_session = " + JSON.stringify(getSession());
+
+  /************* فحص وجود model.json *************/
+  async function checkModelFile() {
+    try {
+      const resp = await fetch("tfjs_model/model.json", { method: "GET" });
+      if (!resp.ok) {
+        throw new Error("لم يتم العثور على tfjs_model/model.json (status " + resp.status + ")");
+      }
+      return true;
+    } catch (e) {
+      statusEl.textContent = "الحالة: ❌ لم يتم الوصول إلى tfjs_model/model.json – تأكد من المجلد والمسار.";
+      console.error(e);
+      alert("خطأ في الوصول إلى model.json: " + e.message);
+      return false;
+    }
+  }
+
+  async function loadModel() {
+    if (!window.tf) {
+      throw new Error("مكتبة TFJS لم تُحمّل – تأكد من الاتصال بالإنترنت وعدم حجب jsdelivr.");
+    }
+
+    const ok = await checkModelFile();
+    if (!ok) throw new Error("model.json غير متوفر / لا يمكن الوصول إليه.");
+
+    try {
+      model = await tf.loadGraphModel("tfjs_model/model.json");
+      modelType = "graph";
+    } catch (e) {
+      console.warn("GraphModel فشل، نجرب loadLayersModel:", e);
+      model = await tf.loadLayersModel("tfjs_model/model.json");
+      modelType = "layers";
+    }
+  }
+
+  function toGray(imageData) {
+    return tf.tidy(() => {
+      const t   = tf.browser.fromPixels(imageData, 4);
+      const rgb = t.slice([0,0,0],[TARGET,TARGET,3]);
+      const r = rgb.slice([0,0,0],[TARGET,TARGET,1]);
+      const g = rgb.slice([0,0,1],[TARGET,TARGET,1]);
+      const b = rgb.slice([0,0,2],[TARGET,TARGET,1]);
+      const gray = r.mul(0.299).add(g.mul(0.587)).add(b.mul(0.114));
+      return gray.div(255).expandDims(0);
+    });
+  }
+
+  function drawMask(t) {
+    const ctx  = mask.getContext("2d");
+    const img  = ctx.createImageData(TARGET, TARGET);
+    const data = img.data;
+    const arr  = t.dataSync();
+    for (let i = 0; i < arr.length; i++) {
+      const v = Math.max(0, Math.min(1, arr[i]));
+      const j = i * 4;
+      data[j]   = 255;
+      data[j+1] = 255;
+      data[j+2] = 255;
+      data[j+3] = Math.floor(v * 255);
+    }
+    ctx.putImageData(img, 0, 0);
+  }
+
+  /************* دمج النتيجة الكلية حسب الوضع *************/
+  function updateCombinedVisionDecision() {
+    const s = getSession();
+    const ai    = s.vision_ai_pass;
+    const chart = s.vision_chart_pass;
+
+    let msg = "";
+    let passFlag = null;
+
+    if (visionMode === "ai") {
+      if (ai === undefined) {
+        msg = "نتيجة فحص النظر (وضع TFJS فقط): لم تُحتسب بعد – نفّذ فحص الذكاء الاصطناعي.";
+        passFlag = null;
+      } else {
+        passFlag = ai;
+        msg = passFlag
+          ? "نتيجة فحص النظر (TFJS فقط): ✅ ناجح."
+          : "نتيجة فحص النظر (TFJS فقط): ❌ راسب (يُنصح بمراجعة طبيب عيون).";
+      }
+    } else if (visionMode === "chart") {
+      if (chart === undefined) {
+        msg = "نتيجة فحص النظر (الوضع التقليدي): لم تُحتسب بعد – نفّذ فحص لوحة الحروف.";
+        passFlag = null;
+      } else {
+        passFlag = chart;
+        msg = passFlag
+          ? "نتيجة فحص النظر (التقليدي فقط): ✅ ناجح."
+          : "نتيجة فحص النظر (التقليدي فقط): ❌ راسب (يُنصح بمراجعة طبيب عيون).";
+      }
+    } else {
+      // combined
+      if (ai === undefined || chart === undefined) {
+        msg = "نتيجة فحص النظر (الوضع المشترك): بانتظار إكمال الاختبارين (TFJS + لوحة الحروف).";
+        passFlag = null;
+      } else {
+        passFlag = ai && chart;
+        msg = passFlag
+          ? "نتيجة فحص النظر (الوضع المشترك): ✅ ناجح."
+          : "نتيجة فحص النظر (الوضع المشترك): ❌ راسب (يُنصح بمراجعة طبيب عيون).";
+      }
+    }
+
+    if (passFlag === null) {
+      btnNext.disabled = true;
+    } else {
+      btnNext.disabled = false;
+      saveSession({ vision_pass: passFlag, vision_mode: visionMode });
+    }
+
+    comboStatusEl.textContent = msg;
+    debugEl.textContent = "clinic_session = " + JSON.stringify(getSession());
+  }
+
+  /************* أزرار الجزء الأول (TFJS) *************/
+  btnLoad.onclick = async () => {
+    try {
+      statusEl.textContent = "الحالة: ⏳ فحص المسار ثم تحميل النموذج من tfjs_model/model.json ...";
+      await loadModel();
+      statusEl.textContent = "الحالة: ✅ تم تحميل النموذج (" + modelType + "). يمكنك تشغيل الكاميرا.";
+      btnCam.disabled = false;
+    } catch (e) {
+      console.error(e);
+      statusEl.textContent = "الحالة: ❌ فشل تحميل النموذج: " + e.message;
+      alert("فشل تحميل النموذج:\n" + e.message);
+    }
+  };
+
+  btnCam.onclick = async () => {
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user" },
+        audio: false
+      });
+      video.srcObject = stream;
+      await new Promise(r => video.onloadedmetadata = () => r());
+      statusEl.textContent = "الحالة: ✅ الكاميرا تعمل، تأكد من ثبات العين ثم اضغط تحليل.";
+      btnTest.disabled = false;
+    } catch (e) {
+      console.error(e);
+      statusEl.textContent = "الحالة: ❌ تعذر تشغيل الكاميرا (الصلاحيات؟).";
+      alert("تعذر تشغيل الكاميرا، تحقق من صلاحيات المتصفح.");
+    }
+  };
+
+  // تحليل لقطة واحدة وإرجاع mean + (اختياري) رسم الماسك
+  async function analyzeSingleFrame(draw) {
+    const ctx = snap.getContext("2d");
+    ctx.drawImage(video, 0, 0, TARGET, TARGET);
+    const imgData = ctx.getImageData(0, 0, TARGET, TARGET);
+
+    let x = null, y = null, out = null;
+    try {
+      x = toGray(imgData);
+      y = (modelType === "graph") ? await model.executeAsync(x) : model.predict(x);
+      out = Array.isArray(y) ? y[0] : y;
+
+      const mean = (await out.mean().data())[0];
+
+      if (draw) {
+        drawMask(out);
+      }
+
+      return mean;
+    } finally {
+      if (x) tf.dispose(x);
+      if (y) tf.dispose(y);
+      if (out) tf.dispose(out);
+    }
+  }
+
+  btnTest.onclick = async () => {
+    if (!model) {
+      statusEl.textContent = "الحالة: ⚠️ حمّل النموذج أولًا.";
+      alert("الرجاء الضغط على (تحميل النموذج) أولاً.");
+      return;
+    }
+
+    statusEl.textContent = "الحالة: ⏳ التقاط " + NUM_FRAMES + " لقطات وتحليلها، الرجاء تثبيت الرأس.";
+    const means = [];
+
+    try {
+      for (let i = 0; i < NUM_FRAMES; i++) {
+        const m = await analyzeSingleFrame(i === NUM_FRAMES - 1); // نرسم آخر لقطة فقط
+        means.push(m);
+        if (i < NUM_FRAMES - 1) {
+          await new Promise(r => setTimeout(r, 200)); // تأخير بسيط بين اللقطات
+        }
+      }
+
+      // حساب المتوسط والانحراف المعياري
+      const avgMean = means.reduce((a, b) => a + b, 0) / means.length;
+      const variance = means.reduce((s, v) => s + Math.pow(v - avgMean, 2), 0) / means.length;
+      const std = Math.sqrt(variance);
+
+      meanEl.textContent = avgMean.toFixed(4);
+      stdEl.textContent  = std.toFixed(4);
+
+      const threshold = Number(thr.value);
+      const qualityOK = std <= QUALITY_THR;
+      const aiPass = (avgMean >= threshold) && qualityOK;
+
+      saveSession({
+        vision_done: true,
+        vision_mean: avgMean,
+        vision_threshold: threshold,
+        vision_ai_pass: aiPass,
+        vision_means_all: means,
+        vision_std: std,
+        vision_quality_ok: qualityOK
+      });
+
+      if (!qualityOK) {
+        statusEl.textContent =
+          "الحالة: ❌ القياس غير مستقر (تذبذب عالي في اللقطات، σ=" + std.toFixed(4) +
+          "). الرجاء تثبيت الرأس وإعادة المحاولة.";
+      } else {
+        statusEl.textContent = aiPass
+          ? "الحالة: ✅ ناجح في فحص النظر بالذكاء الاصطناعي."
+          : "الحالة: ❌ راسب في فحص النظر بالذكاء الاصطناعي (يُنصح بفحص حضوري).";
+      }
+
+      updateCombinedVisionDecision();
+    } catch (e) {
+      console.error(e);
+      statusEl.textContent = "الحالة: ❌ خطأ أثناء التحليل: " + e.message;
+      alert("خطأ أثناء تحليل الصورة:\n" + e.message);
+    }
+  };
+
+  /************* منطق لوحة سنلن بالحرف المميز *************/
+  const chartLines = [
+    { label: "سطر 1 – 20/200", size: 64, letters: "E" },
+    { label: "سطر 2 – 20/100", size: 56, letters: "F P" },
+    { label: "سطر 3 – 20/70",  size: 50, letters: "T O Z" },
+    { label: "سطر 4 – 20/50",  size: 44, letters: "L P E D" },
+    { label: "سطر 5 – 20/40",  size: 38, letters: "P E C F D" },
+    { label: "سطر 6 – 20/30",  size: 32, letters: "E D F C Z P" },
+    { label: "سطر 7 – 20/25",  size: 28, letters: "F E L O P Z D" },
+    { label: "سطر 8 – 20/20",  size: 24, letters: "D E F P O T E C" },
+    { label: "سطر 9 – أدق",   size: 20, letters: "L E F O D P C T" },
+    { label: "سطر 10 – أدق",  size: 18, letters: "F D P L T C E O" },
+    { label: "سطر 11 – أدق",  size: 16, letters: "P E Z O L C F T D" }
+  ];
+
+  let chartIndex     = 0;
+  let bestClearIndex = -1;
+  let currentTargetChar = null;
+
+  function showChartLine() {
+    const line  = chartLines[chartIndex];
+    const chars = line.letters.replace(/\s+/g, "").split("");
+
+    const randIdx = Math.floor(Math.random() * chars.length);
+    currentTargetChar = chars[randIdx].toUpperCase();
+
+    chartLabelEl.textContent = line.label;
+    chartLettersEl.style.fontSize = line.size + "px";
+
+    let html = "";
+    chars.forEach((ch, i) => {
+      if (i === randIdx) {
+        html += `<span style="text-decoration:underline; color:#22c55e;">${ch}</span> `;
+      } else {
+        html += `<span>${ch}</span> `;
+      }
+    });
+    chartLettersEl.innerHTML = html;
+
+    targetLetterEl.textContent = currentTargetChar;
+    letterInput.value = "";
+  }
+
+  function finishChartTest() {
+    // PASS إذا وصل إلى سطر 8 (20/20) أو أعلى
+    const chartPass = bestClearIndex >= 7;
+
+    saveSession({
+      vision_chart_done: true,
+      vision_chart_pass: chartPass,
+      vision_chart_best_line: bestClearIndex
+    });
+
+    if (bestClearIndex === -1) {
+      chartStatusEl.textContent =
+        "الحالة: ❌ راسب في فحص لوحة الحروف (لم يستطع تحديد أي حرف بشكل صحيح).";
+    } else {
+      const lineNum = bestClearIndex + 1;
+      chartStatusEl.textContent = chartPass
+        ? "الحالة: ✅ ناجح في فحص لوحة الحروف (حتى السطر " + lineNum + " ≈ 20/20)."
+        : "الحالة: ❌ راسب في فحص لوحة الحروف (لم يصل إلى السطر المطلوب).";
+    }
+
+    chartStartBtn.disabled  = false;
+    chartInputArea.style.display = "none";
+    targetLetterEl.textContent = "—";
+
+    updateCombinedVisionDecision();
+  }
+
+  chartStartBtn.onclick = () => {
+    chartIndex     = 0;
+    bestClearIndex = -1;
+    chartStatusEl.textContent = "الحالة: اقرأ الحرف المميز في كل سطر واكتبه في الحقل.";
+    chartInputArea.style.display = "block";
+    chartStartBtn.disabled = true;
+    showChartLine();
+  };
+
+  checkLetterBtn.onclick = () => {
+    const val = (letterInput.value || "").trim().toUpperCase();
+    if (!val) {
+      chartStatusEl.textContent = "الحالة: الرجاء كتابة الحرف المميز أولاً.";
+      return;
+    }
+    if (!currentTargetChar) {
+      chartStatusEl.textContent = "الحالة: ابدأ الفحص أولاً بالضغط على (بدء فحص الحروف).";
+      return;
+    }
+
+    const correct = val === currentTargetChar;
+    if (correct) {
+      chartStatusEl.textContent = "الحالة: ✅ إجابة صحيحة لهذا السطر.";
+      if (chartIndex > bestClearIndex) bestClearIndex = chartIndex;
+
+      chartIndex++;
+      if (chartIndex < chartLines.length) {
+        showChartLine();
+      } else {
+        finishChartTest();
+      }
+    } else {
+      chartStatusEl.textContent = "الحالة: ❌ الحرف غير صحيح لهذا السطر – سيتم إنهاء الفحص.";
+      finishChartTest();
+    }
+  };
+
+  /************* زر الانتقال لاختبار السمع *************/
+  btnNext.onclick = () => {
+    go("hearing.html");
+  };
+
+  /************* تهيئة أولية *************/
+  (function init() {
+    loadVisionModeFromStorage();
+    updateModeUI();
+    updateCombinedVisionDecision();
+  })();
+</script>
+</body>
+</html>

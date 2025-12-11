@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>الدفع وإصدار / تجديد الرخصة – ملخص العيادة</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="container">
+  <h2>ملخص العيادة الذكية – الدفع وإتمام الخدمة</h2>
+
+  <div class="card" id="summaryCard">
+    <h3>ملخص الفحص والبيانات الأساسية</h3>
+    <table class="table" id="summaryTable">
+      <tbody>
+        <tr><th>نوع الخدمة</th><td id="srvCell">—</td></tr>
+        <tr><th>فصيلة الدم</th><td id="bloodCell">—</td></tr>
+        <tr><th>نتيجة فحص النظر</th><td id="visionCell">—</td></tr>
+        <tr><th>نتيجة فحص السمع</th><td id="hearingCell">—</td></tr>
+        <tr><th>نتيجة مركز التدريب</th><td id="trainingCell">—</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h3>قرار إصدار / تجديد الرخصة (تجريبي)</h3>
+    <div class="status" id="decision">
+      بانتظار حساب القرار بناءً على نتائج الفحص.
+    </div>
+
+    <p class="small">
+      في النظام الفعلي، سيتم إرسال هذه النتائج إلى نظام المرور، والتحقق آليًا
+      من سداد الرسوم عبر التكامل مع أنظمة الدفع، ثم إصدار الرخصة رقميًا.
+    </p>
+
+    <button class="btn" id="btnRestart">العودة للبداية (تجربة جديدة)</button>
+  </div>
+</div>
+
+<script>
+  function safeJSONParse(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
+  }
+  function getSession() {
+    return safeJSONParse(localStorage.getItem("clinic_session") || "{}", {});
+  }
+
+  const srvCell     = document.getElementById("srvCell");
+  const bloodCell   = document.getElementById("bloodCell");
+  const visionCell  = document.getElementById("visionCell");
+  const hearingCell = document.getElementById("hearingCell");
+  const trainingCell= document.getElementById("trainingCell");
+  const decisionEl  = document.getElementById("decision");
+  const btnRestart  = document.getElementById("btnRestart");
+
+  function renderSummary() {
+    const s = getSession();
+    const srv = s.service_type || "issue";
+    const visionPass  = s.vision_pass;
+    const hearingPass = s.hearing_passed;
+    const trainingPass= s.training_passed;
+
+    srvCell.textContent = (srv === "issue")
+      ? "إصدار رخصة قيادة جديدة"
+      : "تجديد رخصة قيادة قائمة";
+
+    bloodCell.textContent = s.blood_type || "لم تُسجَّل";
+
+    if (visionPass === undefined) {
+      visionCell.textContent = "لم يتم فحص النظر كاملًا.";
+    } else {
+      visionCell.textContent = visionPass
+        ? "✅ ناجح في فحص النظر"
+        : "❌ راسب في فحص النظر";
+    }
+
+    if (hearingPass === undefined) {
+      hearingCell.textContent = "لم يتم فحص السمع.";
+    } else {
+      hearingCell.textContent = hearingPass
+        ? "✅ ناجح في فحص السمع"
+        : "❌ راسب في فحص السمع";
+    }
+
+    if (srv === "issue") {
+      trainingCell.textContent = (trainingPass === undefined)
+        ? "لم يتم تسجيل نتيجة التدريب."
+        : (trainingPass ? "✅ اجتاز التدريب" : "❌ لم يجتز التدريب");
+    } else {
+      trainingCell.textContent = "غير مطلوب للتجديد (يمكن ربطه مستقبلاً).";
+    }
+
+    // قرار تجريبي
+    let ok = true;
+    if (!visionPass) ok = false;
+    if (!hearingPass) ok = false;
+    if (srv === "issue" && !trainingPass) ok = false;
+
+    if (ok) {
+      decisionEl.textContent = (srv === "issue")
+        ? "✅ مؤهل لإصدار رخصة القيادة – يمكن استكمال الدفع والإصدار في أبشر."
+        : "✅ مؤهل لتجديد رخصة القيادة – يمكن استكمال الدفع والتجديد في أبشر.";
+    } else {
+      decisionEl.textContent =
+        "❌ لا يمكن إصدار / تجديد الرخصة آليًا – يلزم مراجعة طبية أو استكمال المتطلبات (مثال: تدريب / فحص حضوري).";
+    }
+  }
+
+  btnRestart.onclick = () => {
+    localStorage.removeItem("clinic_session");
+    window.location.href = "index.html";
+  };
+
+  renderSummary();
+</script>
+</body>
+</html>

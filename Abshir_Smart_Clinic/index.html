@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>عيادة تجديد الرخصة – أبشر الذكية</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="container">
+  <h2>عيادة تجديد الرخصة – تكامل تجريبي مع أبشر</h2>
+
+  <div class="card">
+    <p>
+      هذا النموذج يجسّد رحلة المستخدم داخل <strong>أبشر</strong> عند اختيار:
+    </p>
+    <ul>
+      <li>إصدار رخصة قيادة جديدة</li>
+      <li>تجديد رخصة قيادة قائمة</li>
+    </ul>
+    <p>
+      يتم حفظ حالة الجلسة مؤقتًا في <code>localStorage</code> تحت المفتاح
+      <code>clinic_session</code>.
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>1️⃣ اختيار نوع الخدمة من (خدمات المرور)</h3>
+    <div class="form">
+      <label>
+        <input type="radio" name="serviceType" value="issue" checked />
+        إصدار رخصة قيادة جديدة
+      </label><br/>
+      <label>
+        <input type="radio" name="serviceType" value="renew" />
+        تجديد رخصة قيادة قائمة
+      </label>
+    </div>
+
+    <button class="btn primary" id="btnStart">متابعة ➜ العيادة الذكية</button>
+
+    <div class="status small" id="status">
+      سيتم الانتقال إلى صفحة الخصوصية والموافقة قبل بدء الفحص الطبي الافتراضي.
+    </div>
+  </div>
+</div>
+
+<script>
+  function safeJSONParse(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
+  }
+  function getSession() {
+    return safeJSONParse(localStorage.getItem("clinic_session") || "{}", {});
+  }
+  function saveSession(patch) {
+    const cur = getSession();
+    const merged = { ...cur, ...patch, updated_at: new Date().toISOString() };
+    localStorage.setItem("clinic_session", JSON.stringify(merged));
+    return merged;
+  }
+
+  const btnStart = document.getElementById("btnStart");
+  const statusEl = document.getElementById("status");
+
+  btnStart.onclick = () => {
+    const radios = document.querySelectorAll('input[name="serviceType"]');
+    let serviceType = "issue";
+    radios.forEach(r => { if (r.checked) serviceType = r.value; });
+
+    const session = saveSession({ service_type: serviceType });
+    console.log("clinic_session:", session);
+
+    statusEl.textContent = "تم اختيار الخدمة: " +
+      (serviceType === "issue" ? "إصدار رخصة جديدة" : "تجديد رخصة") +
+      ". سيتم الانتقال إلى صفحة الخصوصية...";
+
+    setTimeout(() => {
+      window.location.href = "privacy.html";
+    }, 600);
+  };
+</script>
+</body>
+</html>

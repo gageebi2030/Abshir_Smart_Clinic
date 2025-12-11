@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>العيادة الذكية – فصيلة الدم</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="container">
+  <h2>العيادة الذكية – إدخال / جلب فصيلة الدم</h2>
+
+  <div class="card">
+    <p>
+      في النسخة الفعلية، سيتم جلب فصيلة الدم من منصة <strong>صحتي</strong> أو
+      السجلات الصحية الإلكترونية للمستفيد.
+    </p>
+    <p class="small">
+      لأغراض العرض فقط في هذا النموذج، يمكنك اختيار أو إدخال فصيلة الدم يدويًا.
+    </p>
+
+    <div class="form">
+      <label>اختر فصيلة الدم:</label><br/>
+      <select id="bloodSelect">
+        <option value="">-- اختر --</option>
+        <option value="A+">A+</option>
+        <option value="A-">A-</option>
+        <option value="B+">B+</option>
+        <option value="B-">B-</option>
+        <option value="O+">O+</option>
+        <option value="O-">O-</option>
+        <option value="AB+">AB+</option>
+        <option value="AB-">AB-</option>
+      </select>
+
+      <p class="small">أو اكتبها يدويًا (مثال: O+):</p>
+      <input type="text" id="bloodManual" placeholder="مثال: O+" />
+    </div>
+
+    <button class="btn primary" id="btnSave">حفظ ومتابعة ➜ فحص النظر</button>
+    <div class="status small" id="status">
+      الرجاء اختيار أو إدخال فصيلة الدم، ثم الضغط على حفظ.
+    </div>
+  </div>
+</div>
+
+<script>
+  function safeJSONParse(str, fallback) {
+    try { return JSON.parse(str); } catch { return fallback; }
+  }
+  function getSession() {
+    return safeJSONParse(localStorage.getItem("clinic_session") || "{}", {});
+  }
+  function saveSession(patch) {
+    const cur = getSession();
+    const merged = { ...cur, ...patch, updated_at: new Date().toISOString() };
+    localStorage.setItem("clinic_session", JSON.stringify(merged));
+    return merged;
+  }
+
+  const bloodSelect = document.getElementById("bloodSelect");
+  const bloodManual = document.getElementById("bloodManual");
+  const statusEl    = document.getElementById("status");
+  const btnSave     = document.getElementById("btnSave");
+
+  btnSave.onclick = () => {
+    let blood = bloodSelect.value || bloodManual.value.trim().toUpperCase();
+    if (!blood) {
+      statusEl.textContent = "الرجاء اختيار أو إدخال فصيلة الدم أولاً.";
+      return;
+    }
+    const s = saveSession({ blood_type: blood });
+    statusEl.textContent = "تم حفظ فصيلة الدم: " + blood + ". سيتم الانتقال إلى فحص النظر.";
+    console.log("clinic_session:", s);
+    setTimeout(() => {
+      window.location.href = "vision.html";
+    }, 600);
+  };
+</script>
+</body>
+</html>
